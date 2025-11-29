@@ -35,11 +35,12 @@ mod simplelistitem_impl;
 /// the QMetaObjectCrate is specified
 fn get_crate(input: &DeriveInput) -> impl ToTokens {
     for i in input.attrs.iter() {
-        if let Ok(x) = i.parse_meta() {
-            if x.path().is_ident("QMetaObjectCrate") {
-                if let syn::Meta::NameValue(mnv) = x {
+        if i.path().is_ident("QMetaObjectCrate") {
+            if let syn::Meta::NameValue(mnv) = &i.meta {
+                use syn::Expr::*;
+                if let Lit(expr_lit) = &mnv.value {
                     use syn::Lit::*;
-                    let lit: syn::Path = match mnv.lit {
+                    let lit: syn::Path = match &expr_lit.lit {
                         Str(s) => syn::parse_str(&s.value())
                             .expect("Can't parse QMetaObjectCrate Attribute"),
                         _ => panic!("Can't parse QMetaObjectCrate Attribute"),

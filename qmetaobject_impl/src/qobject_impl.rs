@@ -586,10 +586,10 @@ pub fn generate(input: TokenStream, is_qobject: bool, qt_version: QtVersion) -> 
                 }
             }
             for i in f.attrs.iter() {
-                if let Ok(x) = i.parse_meta() {
-                    if x.path().is_ident("qt_base_class") {
-                        if let syn::Meta::NameValue(mnv) = x {
-                            if let syn::Lit::Str(s) = mnv.lit {
+                if i.path().is_ident("qt_base_class") {
+                    if let syn::Meta::NameValue(mnv) = &i.meta {
+                        if let syn::Expr::Lit(expr_lit) = &mnv.value {
+                            if let syn::Lit::Str(s) = &expr_lit.lit {
                                 base = unwrap_parse_error!(syn::parse_str(&s.value()));
                                 base_prop = f.ident.clone().expect("base prop needs a name");
                                 has_base_property = true;
@@ -599,6 +599,8 @@ pub fn generate(input: TokenStream, is_qobject: bool, qt_version: QtVersion) -> 
                         } else {
                             panic!("Can't parse qt_base_class");
                         }
+                    } else {
+                        panic!("Can't parse qt_base_class");
                     }
                 }
             }
@@ -1148,23 +1150,20 @@ pub fn generate(input: TokenStream, is_qobject: bool, qt_version: QtVersion) -> 
 }
 
 fn is_valid_repr_attribute(attribute: &syn::Attribute) -> bool {
-    match attribute.parse_meta() {
-        Ok(syn::Meta::List(list)) => {
-            if list.path.is_ident("repr") && list.nested.len() == 1 {
-                match &list.nested[0] {
-                    syn::NestedMeta::Meta(syn::Meta::Path(word)) => {
-                        const ACCEPTABLE_REPRESENTATIONS: &[&str] =
-                            &["u8", "u16", "u32", "i8", "i16", "i32", "C"];
-                        ACCEPTABLE_REPRESENTATIONS.iter().any(|w| word.is_ident(w))
-                    }
-                    _ => false,
+    if attribute.path().is_ident("repr") {
+        if let Ok(list) = attribute.parse_args_with(
+            syn::punctuated::Punctuated::<syn::Meta, syn::Token![,]>::parse_terminated,
+        ) {
+            if list.len() == 1 {
+                if let syn::Meta::Path(path) = &list[0] {
+                    const ACCEPTABLE_REPRESENTATIONS: &[&str] =
+                        &["u8", "u16", "u32", "i8", "i16", "i32", "C"];
+                    return ACCEPTABLE_REPRESENTATIONS.iter().any(|w| path.is_ident(w));
                 }
-            } else {
-                false
             }
         }
-        _ => false,
     }
+    false
 }
 
 pub fn generate_enum(input: TokenStream, qt_version: QtVersion) -> TokenStream {
